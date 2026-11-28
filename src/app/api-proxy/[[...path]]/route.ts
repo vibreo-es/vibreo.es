@@ -110,7 +110,8 @@ function isMutableEntityPath(path: string): boolean {
 }
 
 function shouldBypassCache(path: string): boolean {
-  return path === '/' || path === '/health' || path === '/latest' || isMutableEntityPath(path);
+  const isLatestChart = path.startsWith('/charts/') && path.endsWith('/latest');
+  return path === '/' || path === '/health' || path === '/latest' || isLatestChart || isMutableEntityPath(path);
 }
 
 function cdnCacheControl(path: string, status: number): string {
