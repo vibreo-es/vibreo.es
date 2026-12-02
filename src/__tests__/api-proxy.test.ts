@@ -180,6 +180,33 @@ describe('api proxy route', () => {
   });
 
   it.each([
+    ['songs', 'daily', 'global'],
+    ['artists', 'daily', 'es'],
+    ['albums', 'weekly', 'global'],
+  ])('only caches dated %s charts', async (kind, period, country) => {
+    fetchMock.mockImplementation(async () => Response.json([]));
+    const chart = ['charts', kind, period, country];
+    const latest = [...chart, 'latest'];
+    const dated = [...chart, '2026-11-26'];
+    const options = { headers: { Origin: 'https://vibreo.es' } };
+
+    const current = await GET(new NextRequest(`https://vibreo.es/api-proxy/${latest.join('/')}`, options), {
+      params: Promise.resolve({ path: latest }),
+    });
+    const historical = await GET(new NextRequest(`https://vibreo.es/api-proxy/${dated.join('/')}`, options), {
+      params: Promise.resolve({ path: dated }),
+    });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, expect.stringContaining(latest.join('/')),
+      expect.objectContaining({ cache: 'no-store' }));
+    expect(current.headers.get('Vercel-CDN-Cache-Control')).toBe('no-store');
+    expect(fetchMock).toHaveBeenNthCalledWith(2, expect.stringContaining(dated.join('/')),
+      expect.objectContaining({ cache: 'force-cache', next: { revalidate: 3600 } }));
+    expect(historical.headers.get('Vercel-CDN-Cache-Control'))
+      .toBe('public, max-age=3600, stale-while-revalidate=300');
+  });
+
+  it.each([
     ['artist entity', ['artists', 'artist1'], 'https://vibreo-api.gonzalo-lopez-gil.workers.dev/artists/artist1'],
     ['song entity', ['songs', 'song1'], 'https://vibreo-api.gonzalo-lopez-gil.workers.dev/songs/song1'],
     ['album entity', ['albums', 'album1'], 'https://vibreo-api.gonzalo-lopez-gil.workers.dev/albums/album1'],
