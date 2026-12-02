@@ -130,11 +130,10 @@ test('glob stops directory traversal when cancelled during the first read', asyn
 });
 
 test('minimatch bounds globstar preprocessing by the configured expansion budget', () => {
-  const matcher = new officialMatcher.Minimatch('**/../a/b/'.repeat(8) + 'file.txt', {
+  assert.throws(() => new officialMatcher.Minimatch('**/../a/b/'.repeat(8) + 'file.txt', {
     optimizationLevel: 2,
     braceExpandMax: 16,
-  });
-  assert(matcher.globParts.length <= 16, `expanded to ${matcher.globParts.length} patterns`);
+  }), { name: 'RangeError', message: /too many patterns/ });
   assert.equal(officialMatcher.minimatch('src/a.tsx', 'src/**/*.{ts,tsx}'), true);
   assert.equal(officialMatcher.minimatch('src/a.js', 'src/**/*.{ts,tsx}'), false);
 });
