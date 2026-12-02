@@ -33,7 +33,7 @@
     "vulnerable_versions": "<=4.0.7"
   },
   "next_bundled_copy": {
-    "next_version": "16.4.6",
+    "next_version": "16.5.0",
     "original_index_sha256": "607dc79784c1161c33076903769dba23e63d9d9ccfe3c4695a32ebe3a5ab892d"
   }
 }
