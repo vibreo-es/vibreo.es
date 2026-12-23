@@ -14,6 +14,7 @@
  */
 
 import { useRef, useState, useEffect, type ReactNode } from 'react';
+import { Play, X } from 'lucide-react';
 
 export const VIDEO_HERO_BOTTOM_FADE_CLASS = "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:z-[5] after:h-36 after:bg-gradient-to-b after:from-transparent after:via-zinc-950/75 after:to-zinc-950 after:content-[''] md:after:h-48";
 
@@ -42,6 +43,44 @@ interface VideoHeroProps {
   allowOverflow?: boolean;
   /** aria-label for the section element */
   label?: string;
+}
+
+// Keep the source tied to this exact track. Never substitute a different song
+// by the same artist when the MP4 is missing or cannot be decoded.
+function SourcePlayer({ videoId }: { videoId: string }) {
+  const [open, setOpen] = useState(false);
+  const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+
+  return (
+    <div className="relative z-10 mx-auto max-w-3xl px-4 pb-5">
+      {open ? (
+        <div className="overflow-hidden rounded-xl border border-zinc-800 bg-black">
+          <div className="flex items-center justify-between px-4 py-2 text-sm text-zinc-200">
+            <a href={watchUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
+              Open on YouTube
+            </a>
+            <button type="button" aria-label="Close video" className="rounded-full p-2 hover:bg-zinc-800"
+              onClick={() => setOpen(false)}>
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+          <iframe
+            title="YouTube music video"
+            className="aspect-video min-h-[200px] w-full border-0"
+            src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1`}
+            referrerPolicy="strict-origin-when-cross-origin"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+          />
+        </div>
+      ) : (
+        <button type="button" onClick={() => setOpen(true)}
+          className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/50 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800">
+          <Play size={15} fill="currentColor" aria-hidden="true" /> Watch on YouTube
+        </button>
+      )}
+    </div>
+  );
 }
 
 export function VideoHero({
@@ -86,7 +125,9 @@ export function VideoHero({
     // If already ready (e.g. hot reload), update on the next frame to avoid
     // cascading a synchronous render from inside the effect body.
     let readyFrame: number | null = null;
-    if (vid.readyState >= 3) {
+    if (vid.error) {
+      readyFrame = requestAnimationFrame(handleError);
+    } else if (vid.readyState >= 3) {
       readyFrame = requestAnimationFrame(handleReady);
     }
 
@@ -99,6 +140,9 @@ export function VideoHero({
   }, [currentVideoSrc]);
 
   const hasVideo = !!videoSrc && !videoFailed;
+  const sourceId = videoFailed && videoSrc
+    ? /^\/api-proxy\/hero-video\/[A-Za-z0-9]+\?v=([A-Za-z0-9_-]{11})$/.exec(videoSrc)?.[1]
+    : undefined;
 
   return (
     <section
@@ -142,6 +186,7 @@ export function VideoHero({
 
       {/* ── Content ───────────────────────────────────────────── */}
       <div className="relative z-10">{children}</div>
+      {sourceId && <SourcePlayer key={sourceId} videoId={sourceId} />}
     </section>
   );
 }
