@@ -8,6 +8,18 @@ import test from 'node:test';
 import './register-eslint-minimatch.mjs';
 
 const require = createRequire(import.meta.url);
+test('all parse5 resolutions include the CVE-2026-133245 fix', () => {
+  const { packages } = require('../package-lock.json');
+  const copies = Object.entries(packages).filter(([path]) => path.endsWith('/parse5'));
+  assert.ok(copies.length, 'expected parse5 in the jsdom dependency tree');
+  for (const [path, { version }] of copies) {
+    assert.match(version, /^\d+\.\d+\.\d+$/, path);
+    const [major, minor, patch] = version.split('.').map(Number);
+    assert.ok(major > 8 || (major === 8 && (minor > 1 || (minor === 1 && patch >= 1))),
+      `${path}@${version} must be at least 8.1.1`);
+  }
+});
+
 const jestRequire = createRequire(require.resolve('jest-config'));
 // Exercise the dependency Jest actually loads, including after a clean npm ci.
 const merge = jestRequire('deepmerge');
