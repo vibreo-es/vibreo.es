@@ -40,3 +40,16 @@ for (const url of [`${base}/charting/youtube-links`, 'https://api.vibreo.es/char
     `${url}: invalid track links`);
   console.log(JSON.stringify({url, catalogEntries: entries.length}));
 }
+
+// The archived WebKit fixture must remain seekable through both public routes.
+// A successful 200 with the whole MP4 still fails on Safari.
+const clip = '/hero-video/2FRnf9qhLbvw8fu4IBXx78?v=E8gmARGvPlI';
+for (const host of [base, 'https://api.vibreo.es']) {
+  const response = await request(host + clip, {
+    headers: {...headers, Range: 'bytes=0-1'}, status: 206,
+  });
+  assert.match(response.headers.get('content-type') ?? '', /^video\/mp4/i);
+  assert.equal(response.headers.get('accept-ranges'), 'bytes');
+  assert.match(response.headers.get('content-range') ?? '', /^bytes 0-1\/[1-9]\d+$/);
+  assert.equal((await response.arrayBuffer()).byteLength, 2, 'Expected a two-byte video probe');
+}

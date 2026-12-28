@@ -35,27 +35,17 @@ body {
   font-family: var(--font-inter), 'Inter', system-ui, -apple-system, sans-serif;
 }
 
-@keyframes shimmer {
-  0% { background-position: -200% center; }
-  100% { background-position: 200% center; }
+/* Keep text inputs readable on touch screens without disabling pinch zoom. */
+@media (pointer: coarse), (max-width: 639px) {
+  input[type="text"] {
+    font-size: max(16px, 1rem);
+  }
 }
 
-.shimmer-text {
-  background: linear-gradient(
-    90deg,
-    #3f3f46 0%,
-    #71717a 20%,
-    #d4d4d8 35%,
-    #f4f4f5 50%,
-    #d4d4d8 65%,
-    #71717a 80%,
-    #3f3f46 100%
-  );
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: shimmer 3s linear infinite;
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 /* Hide horizontal scrollbars on desktop */

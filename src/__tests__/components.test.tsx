@@ -270,27 +270,33 @@ describe('modal, icons and video hero', () => {
     expect(screen.getByAltText('Fallback cover')).toBeInTheDocument();
   });
 
-  it('loads the exact YouTube source only after a clip failure and a click', () => {
-    const hero = (video: string) => (
-      <VideoHero videoSrc={`/api-proxy/hero-video/track1?v=${video}`}>Chart</VideoHero>
+  it('keeps the artwork until playback starts and restores it without an external player on error', () => {
+    const hero = (id: string) => (
+      <VideoHero videoSrc={`/api-proxy/hero-video/track1?v=${id}`} fallbackMedia={<span>Artwork</span>}>
+        <h1>Chart</h1>
+      </VideoHero>
     );
     const { container, rerender } = render(hero('a_b-5678901'));
-    expect(screen.queryByRole('button', { name: 'Watch on YouTube' })).toBeNull();
-    fireEvent.error(container.querySelector('video')!);
-    expect(container.querySelector('iframe')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Watch on YouTube' }));
-    expect(screen.getByTitle('YouTube music video')).toHaveAttribute(
-      'src', 'https://www.youtube-nocookie.com/embed/a_b-5678901?autoplay=1&playsinline=1',
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Close video' }));
-    expect(container.querySelector('iframe')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Watch on YouTube' }));
+    const video = container.querySelector('video')!;
+    const artwork = screen.getByText('Artwork').parentElement;
+    expect(video).toHaveClass('opacity-0');
+    expect(artwork).toHaveClass('opacity-100');
+
+    fireEvent.playing(video);
+    expect(video).toHaveClass('opacity-100');
+    expect(artwork).toHaveClass('opacity-0');
+    fireEvent.error(video);
+    expect(artwork).toHaveClass('opacity-100');
+    expect(container.querySelector('video, iframe, button, a')).toBeNull();
+    expect(screen.queryByText(/watch on youtube/i)).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Chart' })).toBeInTheDocument();
+
     rerender(hero('changed1234'));
-    expect(container.querySelector('iframe')).toBeNull();
-    expect(container.querySelector('video')).toHaveAttribute('src', '/api-proxy/hero-video/track1?v=changed1234');
-    rerender(hero('a_b-5678901&next=other'));
-    fireEvent.error(container.querySelector('video')!);
-    expect(screen.queryByRole('button', { name: 'Watch on YouTube' })).toBeNull();
+    const replacement = container.querySelector('video')!;
+    expect(replacement).toHaveAttribute('src', '/api-proxy/hero-video/track1?v=changed1234');
+    fireEvent.error(replacement);
+    expect(container.querySelector('video, iframe, button, a')).toBeNull();
+    expect(screen.getByText('Artwork').parentElement).toHaveClass('opacity-100');
   });
 
   it('sizes default video background layers to the hero box', () => {

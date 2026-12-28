@@ -29,9 +29,9 @@ export default function RootLayout({
   return (
     <html lang="en" className={`dark ${inter.variable}`}>
       <body className="antialiased bg-zinc-950 text-zinc-100">
-        <header className="sticky top-0 z-40 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur-md">
+        <header className="sticky top-0 z-40 border-b border-zinc-800 bg-zinc-950">
           <div className="mx-auto flex h-14 w-full max-w-3xl items-center px-4">
-            <Link href="/" className="text-xl font-black tracking-[-0.04em] shimmer-text pr-0.5">
+            <Link href="/" className="text-xl font-black tracking-[-0.04em] text-zinc-100 pr-0.5">
               VIBREO
             </Link>
           </div>

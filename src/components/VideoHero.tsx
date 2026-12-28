@@ -13,8 +13,7 @@
  *   </VideoHero>
  */
 
-import { useRef, useState, useEffect, type ReactNode } from 'react';
-import { Play, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 
 export const VIDEO_HERO_BOTTOM_FADE_CLASS = "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:z-[5] after:h-36 after:bg-gradient-to-b after:from-transparent after:via-zinc-950/75 after:to-zinc-950 after:content-[''] md:after:h-48";
 
@@ -45,41 +44,43 @@ interface VideoHeroProps {
   label?: string;
 }
 
-// Keep the source tied to this exact track. Never substitute a different song
-// by the same artist when the MP4 is missing or cannot be decoded.
-function SourcePlayer({ videoId }: { videoId: string }) {
-  const [open, setOpen] = useState(false);
-  const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+// A blocked autoplay or a missing clip should leave the artwork in place.
+function HeroBackground({
+  videoSrc,
+  backgroundLayerClassName,
+  fallbackClassName,
+  fallbackMedia,
+}: Pick<VideoHeroProps, 'videoSrc' | 'backgroundLayerClassName' | 'fallbackClassName' | 'fallbackMedia'>) {
+  const [status, setStatus] = useState<'waiting' | 'playing' | 'failed'>('waiting');
 
   return (
-    <div className="relative z-10 mx-auto max-w-3xl px-4 pb-5">
-      {open ? (
-        <div className="overflow-hidden rounded-xl border border-zinc-800 bg-black">
-          <div className="flex items-center justify-between px-4 py-2 text-sm text-zinc-200">
-            <a href={watchUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
-              Open on YouTube
-            </a>
-            <button type="button" aria-label="Close video" className="rounded-full p-2 hover:bg-zinc-800"
-              onClick={() => setOpen(false)}>
-              <X size={18} aria-hidden="true" />
-            </button>
-          </div>
-          <iframe
-            title="YouTube music video"
-            className="aspect-video min-h-[200px] w-full border-0"
-            src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1`}
-            referrerPolicy="strict-origin-when-cross-origin"
-            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-            allowFullScreen
-          />
-        </div>
-      ) : (
-        <button type="button" onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/50 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800">
-          <Play size={15} fill="currentColor" aria-hidden="true" /> Watch on YouTube
-        </button>
+    <>
+      <div
+        className={`${backgroundLayerClassName} overflow-hidden ${fallbackClassName} transition-opacity duration-700 ${
+          status === 'playing' ? 'opacity-0' : 'opacity-100'
+        }`}
+        aria-hidden="true"
+      >
+        {fallbackMedia}
+      </div>
+      {videoSrc && status !== 'failed' && (
+        <video
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          className={`${backgroundLayerClassName} object-cover transition-opacity duration-700 ${
+            status === 'playing' ? 'opacity-100' : 'opacity-0'
+          }`}
+          aria-hidden="true"
+          tabIndex={-1}
+          onPlaying={() => setStatus('playing')}
+          onError={() => setStatus('failed')}
+          src={videoSrc}
+        />
       )}
-    </div>
+    </>
   );
 }
 
@@ -94,89 +95,18 @@ export function VideoHero({
   allowOverflow = false,
   label,
 }: VideoHeroProps) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [videoStatus, setVideoStatus] = useState<{
-    src: string | null;
-    failed: boolean;
-    ready: boolean;
-  }>({ src: null, failed: false, ready: false });
-
-  const currentVideoSrc = videoSrc ?? null;
-  const statusMatchesCurrentSrc = videoStatus.src === currentVideoSrc;
-  const videoFailed = statusMatchesCurrentSrc ? videoStatus.failed : false;
-  const videoReady = statusMatchesCurrentSrc ? videoStatus.ready : false;
-
-  // Fade the video in once it's loaded enough to play
-  useEffect(() => {
-    if (!currentVideoSrc) return;
-    const vid = videoRef.current;
-    if (!vid) return;
-
-    const handleReady = () => {
-      setVideoStatus({ src: currentVideoSrc, failed: false, ready: true });
-      vid.play().catch(() => {}); // Ensure play starts
-    };
-    const handleError = () => setVideoStatus({ src: currentVideoSrc, failed: true, ready: false });
-
-    vid.addEventListener('canplaythrough', handleReady);
-    vid.addEventListener('loadeddata', handleReady);
-    vid.addEventListener('error', handleError);
-
-    // If already ready (e.g. hot reload), update on the next frame to avoid
-    // cascading a synchronous render from inside the effect body.
-    let readyFrame: number | null = null;
-    if (vid.error) {
-      readyFrame = requestAnimationFrame(handleError);
-    } else if (vid.readyState >= 3) {
-      readyFrame = requestAnimationFrame(handleReady);
-    }
-
-    return () => {
-      if (readyFrame !== null) cancelAnimationFrame(readyFrame);
-      vid.removeEventListener('canplaythrough', handleReady);
-      vid.removeEventListener('loadeddata', handleReady);
-      vid.removeEventListener('error', handleError);
-    };
-  }, [currentVideoSrc]);
-
-  const hasVideo = !!videoSrc && !videoFailed;
-  const sourceId = videoFailed && videoSrc
-    ? /^\/api-proxy\/hero-video\/[A-Za-z0-9]+\?v=([A-Za-z0-9_-]{11})$/.exec(videoSrc)?.[1]
-    : undefined;
-
   return (
     <section
       aria-label={label}
       className={`relative ${allowOverflow ? 'overflow-visible' : 'overflow-hidden'} ${VIDEO_HERO_BOTTOM_FADE_CLASS} ${className}`}
     >
-      {/* ── Background layer ──────────────────────────────────── */}
-      {/* Fallback gradient — always rendered, hidden by video once ready */}
-      <div
-        className={`${backgroundLayerClassName} overflow-hidden ${fallbackClassName} transition-opacity duration-700 ${
-          hasVideo && videoReady ? 'opacity-0' : 'opacity-100'
-        }`}
-        aria-hidden="true"
-      >
-        {fallbackMedia}
-      </div>
-
-      {/* Video background */}
-      {hasVideo && (
-        <video
-          ref={videoRef}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="auto"
-          className={`${backgroundLayerClassName} object-cover transition-opacity duration-700 ${
-            videoReady ? 'opacity-100' : 'opacity-0'
-          }`}
-          aria-hidden="true"
-          tabIndex={-1}
-          src={videoSrc!}
-        />
-      )}
+      <HeroBackground
+        key={videoSrc}
+        videoSrc={videoSrc}
+        backgroundLayerClassName={backgroundLayerClassName}
+        fallbackClassName={fallbackClassName}
+        fallbackMedia={fallbackMedia}
+      />
 
       {/* ── Dark gradient overlay, shared by video and placeholder states ── */}
       <div
@@ -186,7 +116,6 @@ export function VideoHero({
 
       {/* ── Content ───────────────────────────────────────────── */}
       <div className="relative z-10">{children}</div>
-      {sourceId && <SourcePlayer key={sourceId} videoId={sourceId} />}
     </section>
   );
 }
