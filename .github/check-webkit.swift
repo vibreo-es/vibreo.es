@@ -27,6 +27,8 @@ assert(logo?.innerText.trim() === 'VIBREO', 'Missing brand link');
 const video = document.querySelector('video');
 assert(video && video.muted && video.playsInline, 'Missing inline, muted video');
 const start = video.currentTime;
+const animate = matchMedia('(prefers-reduced-motion: no-preference) and (forced-colors: none)').matches;
+const positions = new Set();
 for (const y of [0, 240, 540, 0]) {
   window.scrollTo({top: y, behavior: 'instant'});
   await wait(600);
@@ -35,9 +37,18 @@ for (const y of [0, 240, 540, 0]) {
     logo.contains(document.elementFromPoint(r.left + 5, r.top + 5)) &&
     s.opacity === '1' && s.animationName === 'none' &&
     !['transparent','rgba(0, 0, 0, 0)'].includes(s.webkitTextFillColor),
-    'Brand hidden or animated while scrolling');
+    'The base lettering must stay visible while scrolling');
+  const shine = getComputedStyle(logo, '::after');
+  if (animate) {
+    assert(shine.animationName === 'metallic-shine' && shine.maskImage !== 'none' &&
+      shine.pointerEvents === 'none', 'Missing metallic highlight');
+    positions.add(shine.maskPosition);
+  } else {
+    assert(shine.animationName === 'none', 'Motion preferences ignored');
+  }
   assert(document.documentElement.scrollWidth <= innerWidth + 1, 'Horizontal overflow');
 }
+assert(!animate || positions.size > 1, 'Metallic highlight did not move');
 assert(!video.paused && !video.error && video.videoWidth && video.currentTime !== start &&
   getComputedStyle(video).opacity === '1', 'WebKit playback did not advance visibly');
 video.dispatchEvent(new Event('error'));
@@ -58,7 +69,7 @@ func poll() {
     web.callAsyncJavaScript(check, arguments: [:], in: nil, in: .page) { result in
       switch result {
       case .success:
-        print("WebKit passed: sticky brand, narrow layout, MP4 playback and static fallback")
+        print("WebKit passed: opaque brand and metallic highlight, narrow layout, MP4 playback and static fallback")
         exit(0)
       case .failure(let error):
         print("WebKit check failed", error)
