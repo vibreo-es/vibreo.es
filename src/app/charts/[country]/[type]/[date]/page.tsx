@@ -1,5 +1,6 @@
 'use client';
 
+import { useSongHeroVideo } from '@/hooks/useSongHeroVideo';
 import { useEffect, useState, useMemo } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -266,15 +267,13 @@ export default function ChartTypeDatePage() {
   // Hero video for #1 song or the first available video from the #1 artist
   const numberOneSong = chartType === 'songs' ? songs[0] || null : null;
   const numberOneArtist = chartType === 'artists' ? artists[0] || null : null;
-  const heroVideoSrc = (() => {
-    if (numberOneSong) {
-      const yt = ytLinksMap[numberOneSong.uri];
-      if (!yt?.v) return null;
-      return getHeroVideoUrl(extractId(numberOneSong.uri), yt.v);
-    }
-    if (!numberOneArtist || !artistHeroVideoTrackId) return null;
-    return getHeroVideoUrl(artistHeroVideoTrackId);
-  })();
+  const songVideoSrc = useSongHeroVideo(
+    numberOneSong?.uri,
+    numberOneSong ? ytLinksMap[numberOneSong.uri]?.v : undefined,
+  );
+  const heroVideoSrc = numberOneArtist && artistHeroVideoTrackId
+    ? getHeroVideoUrl(artistHeroVideoTrackId)
+    : songVideoSrc;
   const heroFallbackImageUrl = numberOneSong?.image_url || numberOneArtist?.image_url || '';
   const heroHighlight = numberOneSong
     ? {

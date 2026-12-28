@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronRight, Crown, Flame, Music, TrendingUp } from 'lucide-react';
-import { getChartSongsDaily, getLatest, getYouTubeLinks, getHeroVideoUrl, getErrorMessage } from '@/lib/api';
+import { getChartSongsDaily, getLatest, getYouTubeLinks, getErrorMessage } from '@/lib/api';
 import { formatStreams } from '@/lib/format';
 import { ChartRowExpandable, DetailCard as DebutDetailCard, AlbumThumb, type ChartEntry } from '@/components/ChartRow';
 import { ImageModal } from '@/components/ImageModal';
+import { useSongHeroVideo } from '@/hooks/useSongHeroVideo';
 import { VideoHero } from '@/components/VideoHero';
 
 /* ── Helpers ─────────────────────────────────────────────────────────── */
@@ -137,6 +138,7 @@ export default function Home() {
 
   /* Derived data */
   const hero = allSongs[0] ?? null;
+  const heroVideoSrc = useSongHeroVideo(hero?.uri, hero ? ytLinksMap[hero.uri]?.v : undefined);
   const top10 = allSongs.slice(0, 10);
 
   // Debuts: prioritize "Today" (NEW_ENTRY), fallback to "This Week" (≤7 days on chart)
@@ -191,11 +193,7 @@ export default function Home() {
   return (
     <main className="flex min-h-screen flex-col">
       {/* ─── Section 1: Hero Spotlight ─────────────────────────────── */}
-      {hero && (() => {
-        const heroTrackId = hero.uri.split(':').pop() || '';
-        const heroVideoSrc = ytLinksMap[hero.uri]?.v ? getHeroVideoUrl(heroTrackId, ytLinksMap[hero.uri].v) : null;
-
-        return (
+      {hero && (
         <section className="relative">
           <VideoHero
             videoSrc={heroVideoSrc}
@@ -288,8 +286,7 @@ export default function Home() {
             </div>
           </VideoHero>
         </section>
-        );
-      })()}
+      )}
 
       {/* ─── Section 2: What's Hot — Top 10 ────────────────────────── */}
       <section className="relative z-20 -mt-16 mx-auto w-full max-w-3xl min-h-0 px-0 sm:-mt-[5.25rem] sm:px-4">

@@ -1,7 +1,7 @@
 import type React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import Home from '@/app/page';
-import { getChartSongsDaily, getHeroVideoUrl, getLatest, getYouTubeLinks } from '@/lib/api';
+import { getChartSongsDaily, getHeroVideoUrl, getLatest, getYouTubeLinks, resolveHeroVideoTrack } from '@/lib/api';
 import type { ChartEntry } from '@/components/ChartRow';
 
 jest.mock('next/link', () => ({
@@ -37,6 +37,7 @@ jest.mock('@/lib/api', () => ({
     error instanceof Error ? error.message : fallback
   )),
   getHeroVideoUrl: jest.fn(),
+  resolveHeroVideoTrack: jest.fn(),
   getLatest: jest.fn(),
   getYouTubeLinks: jest.fn(),
 }));
@@ -82,7 +83,23 @@ describe('Home page', () => {
     mockedGetYouTubeLinks.mockResolvedValue({
       'spotify:track:hero-track': { v: 'hero-video' },
     });
+    jest.mocked(resolveHeroVideoTrack).mockResolvedValue({ track_id: 'hero-track' });
     mockedGetHeroVideoUrl.mockReturnValue('/hero.mp4');
+  });
+
+  it.each([null, 'another-track'])('keeps the artwork when the clip lookup returns %s', async (track_id) => {
+    jest.mocked(resolveHeroVideoTrack).mockResolvedValue({ track_id });
+    const { container } = render(<Home />);
+    await screen.findByRole('heading', { name: 'Hero Track' });
+    await waitFor(() => expect(resolveHeroVideoTrack).toHaveBeenCalledWith({ trackIds: ['hero-track'] }));
+    expect(mockedGetHeroVideoUrl).not.toHaveBeenCalled();
+    expect(container.querySelector('video, iframe')).toBeNull();
+  });
+
+  it('only mounts the clip for the exact chart leader', async () => {
+    const { container } = render(<Home />);
+    await waitFor(() => expect(container.querySelector('video')).toHaveAttribute('src', '/hero.mp4'));
+    expect(mockedGetHeroVideoUrl).toHaveBeenCalledWith('hero-track', 'hero-video');
   });
 
   it('renders the home chart before YouTube links finish loading', async () => {
